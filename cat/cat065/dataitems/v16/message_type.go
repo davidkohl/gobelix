@@ -21,8 +21,13 @@ type MessageType struct {
 	Type uint8
 }
 
-// Decode reads the octet. The value is checked by Validate (the UAP
-// validates every decoded record).
+// Known reports whether the type is one of the standardised types 1-3.
+func (m *MessageType) Known() bool {
+	return m.Type >= MessageTypeSDPSStatus && m.Type <= MessageTypeServiceStatusReport
+}
+
+// Decode reads the octet. Any value decodes; Known and Validate report
+// whether it is standardised.
 func (m *MessageType) Decode(buf *bytes.Buffer) (int, error) {
 	b, err := buf.ReadByte()
 	if err != nil {
@@ -45,7 +50,7 @@ func (m *MessageType) Encode(buf *bytes.Buffer) (int, error) {
 
 // Validate accepts the standardised message types 1-3.
 func (m *MessageType) Validate() error {
-	if m.Type < MessageTypeSDPSStatus || m.Type > MessageTypeServiceStatusReport {
+	if !m.Known() {
 		return fmt.Errorf("%w: I065/000 message type %d is not standardised (1-3)", asterix.ErrInvalidMessage, m.Type)
 	}
 	return nil

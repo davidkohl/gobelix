@@ -15,19 +15,17 @@ const timeLSBPerDay = 86400 * 128
 // three octets, elapsed time since last midnight UTC, LSB 2^-7 s. The
 // value is reset to zero at every midnight.
 type TimeOfMessage struct {
-	Time float64 // seconds since midnight UTC, [0, 86400)
+	Time float64 // seconds since midnight UTC, [0, 86400) when valid
 }
 
-// Decode reads the three octets. A count of a day or more is an error.
+// Decode reads the three octets. A count of a day or more decodes as a
+// Time of 86400 s or more; Validate reports it as invalid (Encode rejects it).
 func (t *TimeOfMessage) Decode(buf *bytes.Buffer) (int, error) {
 	if buf.Len() < 3 {
 		return 0, fmt.Errorf("%w: I065/030 needs 3 octets, have %d", asterix.ErrBufferTooShort, buf.Len())
 	}
 	d := buf.Next(3)
 	counts := uint32(d[0])<<16 | uint32(d[1])<<8 | uint32(d[2])
-	if counts >= timeLSBPerDay {
-		return 3, fmt.Errorf("%w: I065/030 %d/128 s is a day or more", asterix.ErrInvalidField, counts)
-	}
 	t.Time = float64(counts) / 128
 	return 3, nil
 }

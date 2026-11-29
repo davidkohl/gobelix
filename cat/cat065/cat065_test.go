@@ -13,6 +13,7 @@ import (
 	"github.com/davidkohl/gobelix/asterix"
 	"github.com/davidkohl/gobelix/cat/cat065"
 	v16 "github.com/davidkohl/gobelix/cat/cat065/dataitems/v16"
+	"github.com/davidkohl/gobelix/cat/cat065/uap"
 	common "github.com/davidkohl/gobelix/cat/common/dataitems"
 )
 
@@ -190,10 +191,17 @@ func TestCat065ConfigSpareBitIgnored(t *testing.T) {
 	}
 }
 
-func TestCat065TimeOutOfDayFails(t *testing.T) {
+func TestCat065TimeOutOfDayDecodesInvalid(t *testing.T) {
 	for _, w := range [][]byte{{0xA8, 0xC0, 0x00}, {0xFF, 0xFF, 0xFF}} {
-		if _, err := new(v16.TimeOfMessage).Decode(bytes.NewBuffer(w)); err == nil {
-			t.Errorf("I065/030 % X decoded", w)
+		tm := new(v16.TimeOfMessage)
+		if _, err := tm.Decode(bytes.NewBuffer(w)); err != nil {
+			t.Errorf("I065/030 % X: %v", w, err)
+		}
+		if tm.Validate() == nil {
+			t.Errorf("I065/030 % X not flagged invalid", w)
+		}
+		if _, err := tm.Encode(new(bytes.Buffer)); err == nil {
+			t.Errorf("I065/030 % X encoded", w)
 		}
 	}
 }
@@ -401,8 +409,59 @@ func TestCat065PresencePerMessageType(t *testing.T) {
 		"type 4":          {0xF0, 0x19, 0x0A, 0x04, 0x07, 0x54, 0x60, 0x00},
 		"no 015":          {0xD4, 0x19, 0x0A, 0x01, 0x54, 0x60, 0x00, 0x00},
 	} {
-		if _, err := asterix.NewDecoder(asterix.WithPreloadedUAPs(u)).Decode(block(rec)); err == nil {
-			t.Errorf("%s: decoded without error", name)
+		db, err := asterix.NewDecoder(asterix.WithPreloadedUAPs(u)).Decode(block(rec))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if errs := u.(*uap.UAP065).Check(db.Records()[0]); len(errs) == 0 {
+			t.Errorf("%s: decoded without a Check finding", name)
+		}
+	}
+}
+
+// One record that violates the presence table or has an unknown type does
+// not discard the others of the block; Check flags it, encode refuses it.
+func TestCat065LenientDecodeMixedBlock(t *testing.T) {
+	u := newUAP(t)
+	u65 := u.(*uap.UAP065)
+	type4 := []byte{0xF0, 0x19, 0x0A, 0x04, 0x07, 0x54, 0x60, 0x00}
+	type1With020 := []byte{0xFC, 0x19, 0x0A, 0x01, 0x07, 0x54, 0x60, 0x00, 0x03, 0x46}
+	timeDay := []byte{0xF4, 0x19, 0x0A, 0x01, 0x07, 0xA8, 0xC0, 0x00, 0x46}
+	db, err := asterix.NewDecoder(asterix.WithPreloadedUAPs(u)).Decode(
+		block(recSDPSStatus, type4, type1With020, timeDay, recEndOfBatch))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs := db.Records()
+	if len(recs) != 5 {
+		t.Fatalf("%d records, want 5", len(recs))
+	}
+	wantFlag := []bool{false, true, true, true, false}
+	for i, r := range recs {
+		errs := u65.Check(r)
+		if (len(errs) > 0) != wantFlag[i] {
+			t.Errorf("record %d: Check = %v", i, errs)
+		}
+		if err := r.Validate(); (err != nil) != wantFlag[i] {
+			t.Errorf("record %d: Validate = %v", i, err)
+		}
+	}
+	mt, _ := recs[1].GetDataItem("I065/000")
+	if mt.(*v16.MessageType).Known() {
+		t.Error("type 4 reports Known")
+	}
+	if !errors.Is(u65.Check(recs[2])[0], asterix.ErrInvalidMessage) {
+		t.Errorf("type 1 with 020: %v", u65.Check(recs[2]))
+	}
+	// Encode stays strict.
+	for _, i := range []int{1, 2, 3} {
+		enc, _ := asterix.NewDataBlock(asterix.Cat065, u)
+		if err := enc.EncodeRecord(recs[i].Items()); err != nil {
+			continue
+		}
+		if _, err := enc.Encode(); err == nil {
+			t.Errorf("record %d encoded", i)
 		}
 	}
 }
@@ -420,7 +479,6 @@ func TestCat065MalformedRecordsFail(t *testing.T) {
 		"spare FRN 8":     {0xF5, 0x80, 0x19, 0x0A, 0x01, 0x07, 0x54, 0x60, 0x00, 0x00},
 		"RE LEN 0":        {0xF5, 0x04, 0x19, 0x0A, 0x01, 0x07, 0x54, 0x60, 0x00, 0x00, 0x00},
 		"SP LEN too long": {0xF5, 0x02, 0x19, 0x0A, 0x01, 0x07, 0x54, 0x60, 0x00, 0x00, 0x05, 0x00},
-		"time a day":      {0xF4, 0x19, 0x0A, 0x01, 0x07, 0xA8, 0xC0, 0x00, 0x00},
 	} {
 		if _, err := d.Decode(block(rec)); err == nil {
 			t.Errorf("%s: decoded without error", name)

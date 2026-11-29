@@ -130,6 +130,7 @@ func TestGetCategoryInfo(t *testing.T) {
 		{Cat048, Cat048, "1.30"},
 		{Cat062, Cat062, "1.19"},
 		{Cat063, Cat063, "1.7"},
+		{Cat065, Cat065, "1.6"},
 		{Category(200), Category(200), ""}, // Unknown category
 	}
 

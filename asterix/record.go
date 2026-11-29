@@ -244,7 +244,14 @@ func (r *Record) Decode(buf *bytes.Buffer) (int, error) {
 		}
 	}
 
-	// Validate the record
+	// Validate the record. A UAP that decodes leniently supplies its own
+	// check; Encode and Record.Validate always use the strict Validate.
+	if dv, ok := uap.(DecodeValidator); ok {
+		if err := dv.ValidateDecode(r.items); err != nil {
+			return bytesRead, err
+		}
+		return bytesRead, nil
+	}
 	if err := uap.Validate(r.items); err != nil {
 		return bytesRead, err
 	}

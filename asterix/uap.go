@@ -64,6 +64,13 @@ type RandomFieldSequencer interface {
 	RFSFRN() uint8
 }
 
+// DecodeValidator is implemented by a UAP that validates decoded records
+// less strictly than records to encode: Record.Decode calls ValidateDecode
+// instead of Validate. Encode keeps calling Validate.
+type DecodeValidator interface {
+	ValidateDecode(items map[string]DataItem) error
+}
+
 // layoutUAP gives Record.Decode the precomputed decodeLayout of a BaseUAP
 // (or a UAP embedding one).
 type layoutUAP interface {
