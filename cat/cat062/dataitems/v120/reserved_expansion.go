@@ -403,7 +403,27 @@ func (r *ReservedExpansion) Encode(buf *bytes.Buffer) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if r.dataMatchesFields(b) {
+		return buf.Write(r.Data)
+	}
 	return buf.Write(b)
+}
+
+// dataMatchesFields reports whether Data is a well-framed item that decodes
+// to the same fields as the current ones (built is their canonical
+// encoding). Then the fields are unchanged since Decode and Data is written
+// as received, which keeps the spare bits and the VAL bits whose EP bit is
+// 0 that the canonical rebuild would clear.
+func (r *ReservedExpansion) dataMatchesFields(built []byte) bool {
+	if len(r.Data) < 2 || int(r.Data[0]) != len(r.Data) {
+		return false
+	}
+	var c ReservedExpansion
+	if c.decodeContent(r.Data[1:]) != nil {
+		return false
+	}
+	orig, err := c.build()
+	return err == nil && bytes.Equal(orig, built)
 }
 
 func (r *ReservedExpansion) build() ([]byte, error) {

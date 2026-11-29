@@ -324,6 +324,9 @@ func (m *MeasuredInformation) decodeReportType(buf *bytes.Buffer) (int, error) {
 
 // Encode encodes the Measured Information compound data item to the buffer
 func (m *MeasuredInformation) Encode(buf *bytes.Buffer) (int, error) {
+	if err := m.checkEncodable(); err != nil {
+		return 0, err
+	}
 	bytesWritten := 0
 
 	// Build primary subfield
@@ -620,5 +623,21 @@ func (m *MeasuredInformation) Validate() error {
 		}
 	}
 
+	return nil
+}
+
+// checkEncodable rejects the values Encode would otherwise mask or convert
+// undefined: a report type above 7 and a non-finite range or azimuth. Finite
+// out-of-range positions are still saturated or wrapped by Encode.
+func (m *MeasuredInformation) checkEncodable() error {
+	if m.ReportTypeTYP != nil && *m.ReportTypeTYP > 7 {
+		return fmt.Errorf("report type TYP out of range [0,7]: %d", *m.ReportTypeTYP)
+	}
+	if m.MeasuredRange != nil && (math.IsNaN(*m.MeasuredRange) || math.IsInf(*m.MeasuredRange, 0)) {
+		return fmt.Errorf("measured range is not finite: %v", *m.MeasuredRange)
+	}
+	if m.MeasuredAzimuth != nil && (math.IsNaN(*m.MeasuredAzimuth) || math.IsInf(*m.MeasuredAzimuth, 0)) {
+		return fmt.Errorf("measured azimuth is not finite: %v", *m.MeasuredAzimuth)
+	}
 	return nil
 }

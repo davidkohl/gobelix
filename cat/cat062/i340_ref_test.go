@@ -377,3 +377,75 @@ func FuzzI062_340(f *testing.F) {
 		}
 	})
 }
+
+// TestREFRoundTripSpareBits: a REF with non-zero spare bits (CST/CSN
+// bits 8-5, STS value bits whose EP bit is 0, STS spare bits) encodes back
+// to the received octets while the fields are unchanged, and is rebuilt
+// canonically once a field changes.
+func TestREFRoundTripSpareBits(t *testing.T) {
+	in := []byte{0x0F, 0xD0, 0x01, 0x3E, 0x01, 0xF9, 0x12, 0x34, 0x01, 0x3E, 0x21, 0xA1, 0x2F, 0x59, 0x4E}
+	var r v120.ReservedExpansion
+	if _, err := r.Decode(bytes.NewBuffer(bytes.Clone(in))); err != nil || r.ContentError != nil {
+		t.Fatalf("Decode: %v, %v", err, r.ContentError)
+	}
+	var out bytes.Buffer
+	if _, err := r.Encode(&out); err != nil || !bytes.Equal(out.Bytes(), in) {
+		t.Fatalf("Encode = % X (%v), want % X", out.Bytes(), err, in)
+	}
+	r.CST[0].LocalTrackNumber = 0x1235
+	out.Reset()
+	if _, err := r.Encode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.Bytes(); got[5] != 0x09 || got[7] != 0x35 {
+		t.Errorf("changed REF = % X, want canonical rebuild with the new LTN", got)
+	}
+}
+
+// TestI062_340EncodeInvalid: Encode reports invalid values instead of
+// masking them or converting NaN/Inf.
+func TestI062_340EncodeInvalid(t *testing.T) {
+	typ := uint8(8)
+	rng, az := 10.0, 20.0
+	nan, inf := math.NaN(), math.Inf(1)
+	base := func() v120.MeasuredInformation {
+		sac, sic := uint8(1), uint8(2)
+		return v120.MeasuredInformation{SensorSAC: &sac, SensorSIC: &sic, MeasuredRange: &rng, MeasuredAzimuth: &az}
+	}
+	cases := map[string]func(*v120.MeasuredInformation){
+		"typ 8":   func(m *v120.MeasuredInformation) { m.ReportTypeTYP = &typ },
+		"nan az":  func(m *v120.MeasuredInformation) { m.MeasuredAzimuth = &nan },
+		"inf az":  func(m *v120.MeasuredInformation) { m.MeasuredAzimuth = &inf },
+		"nan rng": func(m *v120.MeasuredInformation) { m.MeasuredRange = &nan },
+		"inf rng": func(m *v120.MeasuredInformation) { m.MeasuredRange = &inf },
+	}
+	for name, mod := range cases {
+		m := base()
+		mod(&m)
+		var out bytes.Buffer
+		if _, err := m.Encode(&out); err == nil {
+			t.Errorf("v120 %s: Encode succeeded, want error", name)
+		}
+	}
+	{
+		sac, sic := uint8(1), uint8(2)
+		m := v117.MeasuredInformation{SensorSAC: &sac, SensorSIC: &sic, ReportType: &typ}
+		var out bytes.Buffer
+		if _, err := m.Encode(&out); err == nil {
+			t.Error("v117 TYP 8: Encode succeeded, want error")
+		}
+	}
+	for name, v := range map[string]float64{"nan": nan, "inf": inf} {
+		sac, sic := uint8(1), uint8(2)
+		m := v117.MeasuredInformation{SensorSAC: &sac, SensorSIC: &sic, MeasuredRange: &v, MeasuredAzimuth: &az}
+		var out bytes.Buffer
+		if _, err := m.Encode(&out); err == nil {
+			t.Errorf("v117 %s range: Encode succeeded, want error", name)
+		}
+		m.MeasuredRange, m.MeasuredAzimuth = &rng, &v
+		out.Reset()
+		if _, err := m.Encode(&out); err == nil {
+			t.Errorf("v117 %s azimuth: Encode succeeded, want error", name)
+		}
+	}
+}

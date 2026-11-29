@@ -210,6 +210,9 @@ func (m *MeasuredInformation) Decode(buf *bytes.Buffer) (int, error) {
 
 // Encode serializes the measured information into the buffer
 func (m *MeasuredInformation) Encode(buf *bytes.Buffer) (int, error) {
+	if err := m.checkEncodable(); err != nil {
+		return 0, err
+	}
 	bytesWritten := 0
 
 	// Determine which subfields are present
@@ -519,4 +522,20 @@ func formatMode3A(code uint16) string {
 	d := code & 0x7
 
 	return fmt.Sprintf("%o%o%o%o", a, b, c, d)
+}
+
+// checkEncodable rejects the values Encode would otherwise mask or convert
+// undefined: a report type above 7 and a non-finite range or azimuth. Finite
+// out-of-range positions are still saturated or wrapped by Encode.
+func (m *MeasuredInformation) checkEncodable() error {
+	if m.ReportType != nil && *m.ReportType > 7 {
+		return fmt.Errorf("report type TYP out of range [0,7]: %d", *m.ReportType)
+	}
+	if m.MeasuredRange != nil && (math.IsNaN(*m.MeasuredRange) || math.IsInf(*m.MeasuredRange, 0)) {
+		return fmt.Errorf("measured range is not finite: %v", *m.MeasuredRange)
+	}
+	if m.MeasuredAzimuth != nil && (math.IsNaN(*m.MeasuredAzimuth) || math.IsInf(*m.MeasuredAzimuth, 0)) {
+		return fmt.Errorf("measured azimuth is not finite: %v", *m.MeasuredAzimuth)
+	}
+	return nil
 }
