@@ -135,6 +135,20 @@ that old code fails to compile instead of reading other values.
   refused).
 - I034/041 returns an error on a short buffer instead of `0, nil`.
 
+### CAT065 (ed 1.6, new)
+
+- New package `cat065` (`NewUAP(Version16)`, `uap.NewUAP065`) with the
+  ed 1.6 UAP (§5.3 Table 1: FRN 1-7, RE065 at 13, SP065 at 14) and the
+  items I065/000, /010, /015, /020, /030, /040, /050, RE065 and SP065 in
+  `dataitems/v16`.
+- `UAP065.Validate` (run on encode and decode) applies the presence table
+  of §5.2.1 per message type: I065/000, /010, /015, /030 always; /040
+  only in SDPS status (1), /020 only in end of batch (2), /050 only in
+  service status report (3). A message type other than 1-3 is an error.
+- I065/040 is one fixed octet (NOGO, OVL, TSV, PSS, STTN, spare bit 1);
+  the spare bit is ignored on decode and sent as 0.
+- `GetCategoryInfo(Cat065).Version` is "1.6" (was "1.4").
+
 ### CAT062 (ed 1.17, 1.20)
 
 - Encoders round a physical value to the nearest LSB, half away from

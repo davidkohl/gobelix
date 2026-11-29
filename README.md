@@ -35,7 +35,8 @@ go get -u github.com/davidkohl/gobelix
 | CAT034 | Monoradar Service Messages | 1.29 |
 | CAT048 | Monoradar Target Reports | 1.17, 1.32 |
 | CAT062 | SDPS Track Messages | 1.17, 1.20 |
-| CAT063 | SDPS Service Status Messages | 1.6 |
+| CAT063 | Sensor Status Messages | 1.6 |
+| CAT065 | SDPS Service Status Messages | 1.6 |
 
 ## ASTERIX Protocol Overview
 

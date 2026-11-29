@@ -158,7 +158,7 @@ func GetCategoryInfo(cat Category) CategoryInfo {
 			Number:      Cat065,
 			Name:        "CAT065",
 			Description: "SDPS Service Status Messages",
-			Version:     "1.4",
+			Version:     "1.6",
 			Blockable:   true,
 		}
 	case Cat247:
