@@ -24,31 +24,32 @@ type MeasuredInformation struct {
 	SensorSAC *uint8
 	SensorSIC *uint8
 
-	// Subfield #2: Measured Position (Cartesian coordinates)
-	// In meters, LSB = 0.5m for both Rho and Theta
-	MeasuredPositionRho   *int16  // Rho component (radial distance)
-	MeasuredPositionTheta *uint16 // Theta component (azimuth angle)
+	// Subfield #2: Measured Position, polar, bias corrected (ed 1.20
+	// §5.2.23): RHO unsigned, LSB 1/256 NM (max 256 NM); THETA LSB
+	// 360°/2^16. Both are set or both are nil.
+	MeasuredRange   *float64 // RHO, NM [0, 256)
+	MeasuredAzimuth *float64 // THETA, degrees [0, 360)
 
 	// Subfield #3: Measured 3-D Height
-	// In feet, LSB = 25 feet
+	// Two's complement, raw count of LSB = 25 feet
 	Measured3DHeight *int16
 
 	// Subfield #4: Last Measured Mode C Code
-	ModeCV        *bool    // Mode C code validation
-	ModeC         *bool    // Mode C code garbled
+	ModeCV        *bool    // V bit as sent: true = code NOT validated
+	ModeC         *bool    // G bit: true = garbled code
 	ModeCAltitude *float64 // Mode C altitude in feet (converted from 100ft Gray code)
 
 	// Subfield #5: Last Measured Mode 3/A Code
-	Mode3AV    *bool   // Mode 3/A code validation
-	Mode3AG    *bool   // Mode 3/A code garbled
-	Mode3AL    *bool   // Mode 3/A code smoothed
+	Mode3AV    *bool   // V bit as sent: true = code NOT validated
+	Mode3AG    *bool   // G bit: true = garbled code
+	Mode3AL    *bool   // L bit: true = smoothed code from a sensor local tracker
 	Mode3ACode *uint16 // 12-bit Mode 3/A code (octal representation)
 
-	// Subfield #6: Report Type
-	ReportTypeTYP *uint8 // Type of report (5 bits)
-	ReportTypeSIM *bool  // Simulated target report
-	ReportTypeRAB *bool  // Test target report
-	ReportTypeTST *bool  // Selected altitude available
+	// Subfield #6: Report Type (bits 8/6 TYP, 5 SIM, 4 RAB, 3 TST, 2/1 spare)
+	ReportTypeTYP *uint8 // TYP, 3 bits: 0 no detection, 1 PSR, 2 SSR, 3 SSR+PSR, 4 Mode S all-call, 5 roll-call, 6 all-call+PSR, 7 roll-call+PSR
+	ReportTypeSIM *bool  // SIM: simulated target report
+	ReportTypeRAB *bool  // RAB: report from field monitor (fixed transponder)
+	ReportTypeTST *bool  // TST: test target report
 }
 
 // Decode decodes the Measured Information compound data item from the buffer
@@ -161,8 +162,8 @@ func (m *MeasuredInformation) decodeSensorIdentification(buf *bytes.Buffer) (int
 }
 
 // decodeMeasuredPosition decodes Subfield #2: Measured Position (4 octets)
-// Rho (2 octets): Calculated range in polar coordinates, LSB = 0.5m
-// Theta (2 octets): Calculated azimuth in polar coordinates, LSB = 360°/2^16
+// RHO (bits 32/17): measured distance, unsigned, LSB = 1/256 NM
+// THETA (bits 16/1): measured azimuth, LSB = 360°/2^16
 func (m *MeasuredInformation) decodeMeasuredPosition(buf *bytes.Buffer) (int, error) {
 	if buf.Len() < 4 {
 		return 0, fmt.Errorf("buffer too short for measured position")
@@ -174,14 +175,11 @@ func (m *MeasuredInformation) decodeMeasuredPosition(buf *bytes.Buffer) (int, er
 		return n, err
 	}
 
-	// Rho: signed 16-bit, LSB = 0.5m
-	rho := int16(data[0])<<8 | int16(data[1])
+	rho := float64(uint16(data[0])<<8|uint16(data[1])) / 256.0
+	theta := float64(uint16(data[2])<<8|uint16(data[3])) * 360.0 / 65536.0
 
-	// Theta: unsigned 16-bit, LSB = 360°/2^16
-	theta := uint16(data[2])<<8 | uint16(data[3])
-
-	m.MeasuredPositionRho = &rho
-	m.MeasuredPositionTheta = &theta
+	m.MeasuredRange = &rho
+	m.MeasuredAzimuth = &theta
 
 	return 4, nil
 }
@@ -294,10 +292,11 @@ func (m *MeasuredInformation) decodeMode3A(buf *bytes.Buffer) (int, error) {
 
 // decodeReportType decodes Subfield #6: Report Type (1 octet)
 //
-// - Bits 8-4: TYP (Type of report, 5 bits)
-// - Bit 3: SIM (Simulated target report)
-// - Bit 2: RAB (Report from field monitor)
-// - Bit 1: TST (Test target report)
+// - Bits 8-6: TYP (type of report, 3 bits)
+// - Bit 5: SIM (simulated target report)
+// - Bit 4: RAB (report from field monitor)
+// - Bit 3: TST (test target report)
+// - Bits 2-1: spare
 func (m *MeasuredInformation) decodeReportType(buf *bytes.Buffer) (int, error) {
 	if buf.Len() < 1 {
 		return 0, fmt.Errorf("buffer too short for report type")
@@ -308,20 +307,16 @@ func (m *MeasuredInformation) decodeReportType(buf *bytes.Buffer) (int, error) {
 		return 0, err
 	}
 
-	// Bits 8-4: TYP (5 bits)
-	typ := (data & 0xF8) >> 3
+	typ := data >> 5
 	m.ReportTypeTYP = &typ
 
-	// Bit 3: SIM
-	sim := (data & 0x04) != 0
+	sim := (data & 0x10) != 0
 	m.ReportTypeSIM = &sim
 
-	// Bit 2: RAB
-	rab := (data & 0x02) != 0
+	rab := (data & 0x08) != 0
 	m.ReportTypeRAB = &rab
 
-	// Bit 1: TST
-	tst := (data & 0x01) != 0
+	tst := (data & 0x04) != 0
 	m.ReportTypeTST = &tst
 
 	return 1, nil
@@ -337,7 +332,7 @@ func (m *MeasuredInformation) Encode(buf *bytes.Buffer) (int, error) {
 	if m.SensorSAC != nil && m.SensorSIC != nil {
 		primaryByte |= 0x80 // Bit 8: SID
 	}
-	if m.MeasuredPositionRho != nil && m.MeasuredPositionTheta != nil {
+	if m.MeasuredRange != nil && m.MeasuredAzimuth != nil {
 		primaryByte |= 0x40 // Bit 7: POS
 	}
 	if m.Measured3DHeight != nil {
@@ -424,11 +419,23 @@ func (m *MeasuredInformation) encodeSensorIdentification(buf *bytes.Buffer) (int
 
 // encodeMeasuredPosition encodes Subfield #2
 func (m *MeasuredInformation) encodeMeasuredPosition(buf *bytes.Buffer) (int, error) {
+	// RHO saturates at 0 and 0xFFFF (255.996 NM); THETA wraps modulo 360°.
+	r := math.Round(*m.MeasuredRange * 256.0)
+	var rho uint16
+	switch {
+	case r <= 0 || math.IsNaN(r):
+		rho = 0
+	case r >= 0xFFFF:
+		rho = 0xFFFF
+	default:
+		rho = uint16(r)
+	}
+	theta := uint16(int64(math.Round(*m.MeasuredAzimuth*65536.0/360.0)) & 0xFFFF)
 	data := []byte{
-		byte(*m.MeasuredPositionRho >> 8),
-		byte(*m.MeasuredPositionRho),
-		byte(*m.MeasuredPositionTheta >> 8),
-		byte(*m.MeasuredPositionTheta),
+		byte(rho >> 8),
+		byte(rho),
+		byte(theta >> 8),
+		byte(theta),
 	}
 	return buf.Write(data)
 }
@@ -497,16 +504,16 @@ func (m *MeasuredInformation) encodeReportType(buf *bytes.Buffer) (int, error) {
 	var data byte
 
 	if m.ReportTypeTYP != nil {
-		data |= (*m.ReportTypeTYP & 0x1F) << 3
+		data |= (*m.ReportTypeTYP & 0x07) << 5
 	}
 	if m.ReportTypeSIM != nil && *m.ReportTypeSIM {
-		data |= 0x04
+		data |= 0x10
 	}
 	if m.ReportTypeRAB != nil && *m.ReportTypeRAB {
-		data |= 0x02
+		data |= 0x08
 	}
 	if m.ReportTypeTST != nil && *m.ReportTypeTST {
-		data |= 0x01
+		data |= 0x04
 	}
 
 	return buf.Write([]byte{data})
@@ -520,10 +527,8 @@ func (m *MeasuredInformation) String() string {
 		parts = append(parts, fmt.Sprintf("Sensor=%d/%d", *m.SensorSAC, *m.SensorSIC))
 	}
 
-	if m.MeasuredPositionRho != nil && m.MeasuredPositionTheta != nil {
-		rhoMeters := float64(*m.MeasuredPositionRho) * 0.5
-		thetaDegrees := float64(*m.MeasuredPositionTheta) * 360.0 / 65536.0
-		parts = append(parts, fmt.Sprintf("Pos=%.1fm@%.2f°", rhoMeters, thetaDegrees))
+	if m.MeasuredRange != nil && m.MeasuredAzimuth != nil {
+		parts = append(parts, fmt.Sprintf("Pos=%.3fNM@%.2f°", *m.MeasuredRange, *m.MeasuredAzimuth))
 	}
 
 	if m.Measured3DHeight != nil {
@@ -593,9 +598,19 @@ func (m *MeasuredInformation) String() string {
 func (m *MeasuredInformation) Validate() error {
 	// Validate report type if present
 	if m.ReportTypeTYP != nil {
-		if *m.ReportTypeTYP > 31 {
-			return fmt.Errorf("report type TYP out of range [0,31]: %d", *m.ReportTypeTYP)
+		if *m.ReportTypeTYP > 7 {
+			return fmt.Errorf("report type TYP out of range [0,7]: %d", *m.ReportTypeTYP)
 		}
+	}
+
+	if (m.MeasuredRange == nil) != (m.MeasuredAzimuth == nil) {
+		return fmt.Errorf("measured position needs both range and azimuth")
+	}
+	if m.MeasuredRange != nil && !(*m.MeasuredRange >= 0 && *m.MeasuredRange < 256) {
+		return fmt.Errorf("measured range out of range [0,256): %v NM", *m.MeasuredRange)
+	}
+	if m.MeasuredAzimuth != nil && !(*m.MeasuredAzimuth >= 0 && *m.MeasuredAzimuth < 360) {
+		return fmt.Errorf("measured azimuth out of range [0,360): %v°", *m.MeasuredAzimuth)
 	}
 
 	// Validate Mode 3/A code if present

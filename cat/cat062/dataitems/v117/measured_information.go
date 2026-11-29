@@ -263,9 +263,10 @@ func (m *MeasuredInformation) Encode(buf *bytes.Buffer) (int, error) {
 	// Write Subfield #2: Measured Position
 	if hasPosition {
 		// Convert range to binary (1/256 NM resolution)
-		rangeBits := uint16(min(math.Round(*m.MeasuredRange*256.0), 0xFFFF))
-		if *m.MeasuredRange >= 256.0 {
-			rangeBits = 0xFFFF // Maximum value (256 NM)
+		// Unsigned, saturated at 0 and 0xFFFF (255.996 NM)
+		rangeBits := uint16(max(min(math.Round(*m.MeasuredRange*256.0), 0xFFFF), 0))
+		if math.IsNaN(*m.MeasuredRange) {
+			rangeBits = 0
 		}
 
 		// Convert azimuth to binary (360/2^16 degrees resolution)

@@ -576,8 +576,8 @@ func TestVehicleFleetIdentification_RoundTrip(t *testing.T) {
 func TestMeasuredInformation_RoundTrip(t *testing.T) {
 	sac := uint8(100)
 	sic := uint8(15)
-	rho := int16(1000)
-	theta := uint16(32768)
+	rho := 1000.0 / 256 // NM, a multiple of the LSB
+	theta := 180.0
 	height := int16(200)
 	cv := false
 	c := true
@@ -605,29 +605,29 @@ func TestMeasuredInformation_RoundTrip(t *testing.T) {
 		{
 			"position only",
 			v120.MeasuredInformation{
-				MeasuredPositionRho:   &rho,
-				MeasuredPositionTheta: &theta,
+				MeasuredRange:   &rho,
+				MeasuredAzimuth: &theta,
 			},
 		},
 		{
 			"all subfields",
 			v120.MeasuredInformation{
-				SensorSAC:             &sac,
-				SensorSIC:             &sic,
-				MeasuredPositionRho:   &rho,
-				MeasuredPositionTheta: &theta,
-				Measured3DHeight:      &height,
-				ModeCV:                &cv,
-				ModeC:                 &c,
-				ModeCAltitude:         &cAlt,
-				Mode3AV:               &v3a,
-				Mode3AG:               &g3a,
-				Mode3AL:               &l3a,
-				Mode3ACode:            &code3a,
-				ReportTypeTYP:         &typ,
-				ReportTypeSIM:         &sim,
-				ReportTypeRAB:         &rab,
-				ReportTypeTST:         &tst,
+				SensorSAC:        &sac,
+				SensorSIC:        &sic,
+				MeasuredRange:    &rho,
+				MeasuredAzimuth:  &theta,
+				Measured3DHeight: &height,
+				ModeCV:           &cv,
+				ModeC:            &c,
+				ModeCAltitude:    &cAlt,
+				Mode3AV:          &v3a,
+				Mode3AG:          &g3a,
+				Mode3AL:          &l3a,
+				Mode3ACode:       &code3a,
+				ReportTypeTYP:    &typ,
+				ReportTypeSIM:    &sim,
+				ReportTypeRAB:    &rab,
+				ReportTypeTST:    &tst,
 			},
 		},
 		{

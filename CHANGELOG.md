@@ -159,6 +159,31 @@ that old code fails to compile instead of reading other values.
   payload.
 - A set FSPEC bit for a spare FRN (for example FRN 2) or an FRN beyond the
   UAP is a decode error (FSPEC check above).
+- **breaking:** 1.20 I062/340 subfield #2: RHO is unsigned with an LSB of
+  1/256 NM (ed 1.17 and 1.20 §5.2.23); it was read as a signed count of
+  0.5 m, so every range was wrong and ranges above 128 NM came out
+  negative. `MeasuredPositionRho` (`*int16`) and `MeasuredPositionTheta`
+  (`*uint16`, raw) are replaced by `MeasuredRange` (NM) and
+  `MeasuredAzimuth` (degrees), `*float64`, as in 1.17. The encoder rounds
+  to the nearest LSB, saturates RHO at 0 and 0xFFFF and wraps THETA.
+- **breaking:** 1.20 I062/340 subfield #6: TYP is bits 8-6 (3 bits), SIM
+  bit 5, RAB bit 4, TST bit 3, bits 2-1 spare. It was read as a 5-bit TYP
+  in bits 8-4 with SIM, RAB, TST in bits 3-1. `Validate` refuses TYP > 7.
+  1.17 already had the right layout.
+- 1.17 I062/340 encoder: a negative range encodes as 0 (it was an
+  undefined float-to-integer conversion).
+- RE062 content is decoded per CAT062 Appendix A (Reserved Expansion
+  Field) ed 1.4, the same for 1.17 and 1.20 (`v117.ReservedExpansion` is
+  now an alias of `v120.ReservedExpansion`): CST (contributing sensors with
+  local track numbers), CSN (contributing sensors, no local track
+  numbers), TVS (track velocity relative to the system reference point)
+  and STS (supplementary track status) into fields; V3, MOI, MTI and GEN62
+  kept as sent in `Undecoded` with their indicator bits in
+  `UndecodedItems`. `Data` is still filled. Content that does not follow
+  the appendix is not a decode error (LEN frames the item): the fields
+  stay empty, `ContentError` says why and `Encode` writes `Data` as sent.
+  `Encode` builds the item from the fields when any is set, else writes
+  `Data` as before.
 
 ### Rounding of other encoders
 

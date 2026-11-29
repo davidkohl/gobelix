@@ -68,7 +68,7 @@ The following data items are implemented:
 | 31  | -                | Spare                              | -         | -      | No        |
 | 32  | -                | Spare                              | -         | -      | No        |
 | 33  | -                | Spare                              | -         | -      | No        |
-| 34  | RE062            | Reserved Expansion Field           | Repetitive| 1+     | No        |
+| 34  | RE062            | Reserved Expansion Field           | Explicit  | 1+     | No        |
 | 35  | SP062            | Special Purpose Field              | Repetitive| 1+     | No        |
 
 ## Usage
