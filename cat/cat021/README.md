@@ -31,7 +31,7 @@ The following data items are implemented:
 | FRN | Data Item        | Description                           | Format    | Length | Mandatory |
 |-----|------------------|---------------------------------------|-----------|--------|-----------|
 | 1   | I021/010         | Data Source Identifier                | Fixed     | 2      | Yes       |
-| 2   | I021/040         | Target Report Descriptor              | Extended  | 1+     | Yes       |
+| 2   | I021/040         | Target Report Descriptor              | Extended  | 1-5    | Yes       |
 | 3   | I021/030         | Time of Day                           | Fixed     | 3      | No        |
 | 4   | I021/130         | Position in WGS-84 Coordinates        | Fixed     | 6      | No        |
 | 5   | I021/080         | Target Address                        | Fixed     | 3      | Yes       |

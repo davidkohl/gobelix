@@ -30,15 +30,13 @@ type TargetReportDescriptor struct {
 	LDPJ bool // Local Decoding Position Jump
 	RCF  bool // Range Check Failed
 
-	// Third extension
-	TYP  uint8 // Report Type 0-3
-	STYP uint8 // Subtype 0-7
-	ARA  bool  // Active Resolution Advisory
-	SPI  bool  // Special Position Identification
+	// Third extension (ed. 2.6): TBC#EP (bit 8), TBC#VAL (bits 7-2), FX.
+	TBCEP bool  // TBC element populated
+	TBC   uint8 // Total Bits Corrected 0-63; meaningful only if TBCEP
 
-	// Fourth extension
-	TBC uint8 // Total Bits Corrected 0-63
-	MBC uint8 // Maximum Bits Corrected 0-63
+	// Fourth extension (ed. 2.6): MBC#EP (bit 8), MBC#VAL (bits 7-2), FX.
+	MBCEP bool  // MBC element populated
+	MBC   uint8 // Maximum Bits Corrected 0-63; meaningful only if MBCEP
 
 	hasExtensions uint8 // Tracks which extensions are present (0-4)
 }
@@ -48,9 +46,9 @@ type TargetReportDescriptor struct {
 // silently dropped every extension on encode — 2026-07-08 parity fix).
 func (t *TargetReportDescriptor) neededExtensions() uint8 {
 	switch {
-	case t.TBC != 0 || t.MBC != 0:
+	case t.MBCEP:
 		return 4
-	case t.TYP != 0 || t.STYP != 0 || t.ARA || t.SPI:
+	case t.TBCEP:
 		return 3
 	case t.LLC || t.IPC || t.NOGO || t.CPR || t.LDPJ || t.RCF:
 		return 2
@@ -154,13 +152,8 @@ func (t *TargetReportDescriptor) Encode(buf *bytes.Buffer) (int, error) {
 	// Third extension if present
 	if t.hasExtensions > 2 {
 		b = 0
-		b |= (t.TYP & 0x03) << 6
-		b |= (t.STYP & 0x07) << 3
-		if t.ARA {
-			b |= 0x04
-		}
-		if t.SPI {
-			b |= 0x02
+		if t.TBCEP {
+			b |= 0x80 | (t.TBC&0x3F)<<1
 		}
 
 		if t.hasExtensions > 3 {
@@ -176,8 +169,9 @@ func (t *TargetReportDescriptor) Encode(buf *bytes.Buffer) (int, error) {
 	// Fourth extension if present
 	if t.hasExtensions > 3 {
 		b = 0
-		b |= (t.TBC & 0x3F) << 2
-		b |= (t.MBC & 0x3F)
+		if t.MBCEP {
+			b |= 0x80 | (t.MBC&0x3F)<<1
+		}
 
 		if err := buf.WriteByte(b); err != nil {
 			return bytesWritten, fmt.Errorf("writing fourth extension: %w", err)
@@ -247,10 +241,11 @@ func (t *TargetReportDescriptor) Decode(buf *bytes.Buffer) (int, error) {
 				}
 				bytesRead++
 
-				t.TYP = (b >> 6) & 0x03
-				t.STYP = (b >> 3) & 0x07
-				t.ARA = (b & 0x04) != 0
-				t.SPI = (b & 0x02) != 0
+				t.TBCEP = (b & 0x80) != 0
+				t.TBC = 0
+				if t.TBCEP {
+					t.TBC = (b >> 1) & 0x3F
+				}
 				fx = (b & 0x01) != 0
 
 				// Fourth extension
@@ -262,8 +257,21 @@ func (t *TargetReportDescriptor) Decode(buf *bytes.Buffer) (int, error) {
 					}
 					bytesRead++
 
-					t.TBC = (b >> 2) & 0x3F
-					t.MBC = b & 0x3F
+					t.MBCEP = (b & 0x80) != 0
+					t.MBC = 0
+					if t.MBCEP {
+						t.MBC = (b >> 1) & 0x3F
+					}
+					// Lenient decode: ed. 2.6 defines no fifth octet. Octets
+					// announced by a stray FX are consumed and ignored so the
+					// record stays aligned.
+					for b&0x01 != 0 {
+						b, err = buf.ReadByte()
+						if err != nil {
+							return bytesRead, fmt.Errorf("reading extension beyond the fourth: %w", err)
+						}
+						bytesRead++
+					}
 				}
 			}
 		}
@@ -282,17 +290,17 @@ func (t *TargetReportDescriptor) Validate() error {
 	if t.CL > 3 {
 		return fmt.Errorf("invalid confidence level: %d", t.CL)
 	}
-	if t.TYP > 3 {
-		return fmt.Errorf("invalid report type: %d", t.TYP)
-	}
-	if t.STYP > 7 {
-		return fmt.Errorf("invalid subtype: %d", t.STYP)
-	}
 	if t.TBC > 63 {
 		return fmt.Errorf("invalid total bits corrected: %d", t.TBC)
 	}
 	if t.MBC > 63 {
 		return fmt.Errorf("invalid maximum bits corrected: %d", t.MBC)
+	}
+	if !t.TBCEP && t.TBC != 0 {
+		return fmt.Errorf("TBC %d set while TBC#EP is 0", t.TBC)
+	}
+	if !t.MBCEP && t.MBC != 0 {
+		return fmt.Errorf("MBC %d set while MBC#EP is 0", t.MBC)
 	}
 	return nil
 }
@@ -348,6 +356,13 @@ func (t *TargetReportDescriptor) String() string {
 	}
 	if t.TST {
 		details = append(details, "TST: Test Target")
+	}
+
+	if t.TBCEP {
+		details = append(details, fmt.Sprintf("TBC: %d", t.TBC))
+	}
+	if t.MBCEP {
+		details = append(details, fmt.Sprintf("MBC: %d", t.MBC))
 	}
 
 	return strings.Join(details, ", ")
