@@ -307,15 +307,18 @@ func TestCat019MalformedRecordsFail(t *testing.T) {
 			t.Errorf("truncated record of %d octets decoded", i)
 		}
 	}
-	// Spare FRN 11 set.
-	if _, err := d.Decode(body([]byte{0x01, 0x04})); err == nil {
+	// Spare FRN 11 and FRN 12 set.
+	if _, err := d.Decode(body([]byte{0x01, 0x10})); err == nil {
 		t.Error("spare FRN 11 decoded")
+	}
+	if _, err := d.Decode(body([]byte{0x01, 0x08})); err == nil {
+		t.Error("spare FRN 12 decoded")
 	}
 }
 
 func FuzzCat019Decode(f *testing.F) {
 	d := newDecoder(f)
-	f.Add([]byte{19, 0, 14, 0xFE, 0x19, 0x07, 0x02, 0x00, 0x00, 0x80, 0x20, 0xB4, 0x01, 0x05, 0x7C, 0xCC})
+	f.Add([]byte{19, 0, 16, 0xFE, 0x19, 0x07, 0x02, 0x00, 0x00, 0x80, 0x20, 0xB4, 0x01, 0x05, 0x7C, 0xCC})
 	f.Fuzz(func(t *testing.T, data []byte) {
 		db, err := d.Decode(data)
 		if err != nil {

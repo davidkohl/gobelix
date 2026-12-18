@@ -128,7 +128,8 @@ that old code fails to compile instead of reading other values.
   of the `Has*` flags is set. A set spare bit in the primary subfield is now
   a decode error (the subfield length is unknown).
 - I020/300 `VehicleFleetIdentification`: VFI is bits 8-1, values 0 to 16
-  (16 was read as 0); Encode refuses values above 16.
+  (16 was read as 0); Decode keeps values 17 to 255 as sent, Encode refuses
+  values above 16, so such a record cannot be re-encoded unchanged.
 
 ### CAT023 (ed 1.3)
 

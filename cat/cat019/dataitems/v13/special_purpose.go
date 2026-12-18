@@ -17,6 +17,7 @@ type SpecialPurpose struct {
 // Decode decodes the field. LEN (the first octet) counts itself; Data
 // holds LEN and the LEN-1 payload octets.
 func (s *SpecialPurpose) Decode(buf *bytes.Buffer) (int, error) {
+	*s = SpecialPurpose{}
 	l, err := buf.ReadByte()
 	if err != nil {
 		return 0, fmt.Errorf("%w: reading special purpose length", asterix.ErrBufferTooShort)

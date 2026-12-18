@@ -17,6 +17,7 @@ type ReservedExpansion struct {
 // Decode decodes the field. LEN (the first octet) counts itself; Data
 // holds LEN and the LEN-1 payload octets.
 func (r *ReservedExpansion) Decode(buf *bytes.Buffer) (int, error) {
+	*r = ReservedExpansion{}
 	l, err := buf.ReadByte()
 	if err != nil {
 		return 0, fmt.Errorf("%w: reading reserved expansion length", asterix.ErrBufferTooShort)

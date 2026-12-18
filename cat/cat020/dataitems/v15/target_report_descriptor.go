@@ -102,6 +102,9 @@ func (t *TargetReportDescriptor) Decode(buf *bytes.Buffer) (int, error) {
 }
 
 func (t *TargetReportDescriptor) Encode(buf *bytes.Buffer) (int, error) {
+	if err := t.Validate(); err != nil {
+		return 0, err
+	}
 	bytesWritten := 0
 
 	// First octet
