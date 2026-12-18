@@ -111,6 +111,25 @@ that old code fails to compile instead of reading other values.
   180/2^30 deg), /610 (LSB 0.25 m), /620 (LSB 1 m), RE and SP, with
   encoder and decoder.
 
+### CAT020 (ed 1.5 UAP, items per ed 1.11)
+
+- **breaking:** I020/110 `MeasuredHeight.Height` is `float64` feet (was
+  `int16`); the item is 16-bit two's complement, LSB 6.25 ft (§5.2.12), not
+  14 bits of 25 ft. Raw 0xFFF0 is -100 ft.
+- **breaking:** I020/020 `TargetReportDescriptor` loses `SAA`, `CL`, `LLC`,
+  `IPC`, `NOGO`, `CPR`, `LDPJ` and `RCF` (they were the CAT 021 layout). The
+  third octet is the second extension of ed 1.11 §5.2.2: `CF` in bits 8/7
+  (new field `CF uint8`); further extents are skipped. Decode resets the
+  struct; Encode writes the third octet only when `CF` is not 0.
+- I020/500 `PositionAccuracy` is structured: `HasDOP`, `DOPx`, `DOPy`,
+  `DOPxy`; `HasSDP`, `SigmaX`, `SigmaY`, `RhoRaw`; `HasSDH`, `SigmaGH` (raw
+  counts; LSB 0.25, 0.25 m, 0.25 and 0.5 m, with conversion methods), and it
+  encodes. `RawData` is still filled on decode and is encoded only when none
+  of the `Has*` flags is set. A set spare bit in the primary subfield is now
+  a decode error (the subfield length is unknown).
+- I020/300 `VehicleFleetIdentification`: VFI is bits 8-1, values 0 to 16
+  (16 was read as 0); Encode refuses values above 16.
+
 ### CAT023 (ed 1.3)
 
 - **breaking:** UAP FRNs per ed 1.3 Table 3: I023/110 FRN 8, I023/120
