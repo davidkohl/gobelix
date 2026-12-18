@@ -6,38 +6,35 @@ import (
 	"fmt"
 )
 
-// VehicleFleetIdentification implements I020/300 - Vehicle Fleet Identification
+// VehicleFleetIdentification implements I020/300 - Vehicle Fleet
+// Identification, ed 1.11 §5.2.23 p. 35 (ed 1.5 §5.2.23 the same): one octet,
+// VFI in bits 8-1, values 0 to 16 (16 is Flyco, follow me).
 type VehicleFleetIdentification struct {
-	VFI uint8 // Vehicle Fleet Identification (0-15)
+	VFI uint8 // 0 to 16
 }
 
 func (v *VehicleFleetIdentification) Decode(buf *bytes.Buffer) (int, error) {
+	*v = VehicleFleetIdentification{}
 	data, err := buf.ReadByte()
 	if err != nil {
 		return 0, fmt.Errorf("reading vehicle fleet ID: %w", err)
 	}
-
-	// Bits 8-5: spare
-	// Bits 4-1: VFI
-	v.VFI = data & 0x0F
-
+	v.VFI = data
 	return 1, nil
 }
 
 func (v *VehicleFleetIdentification) Encode(buf *bytes.Buffer) (int, error) {
-	// Bits 8-5: spare (0)
-	// Bits 4-1: VFI
-	data := v.VFI & 0x0F
-
-	err := buf.WriteByte(data)
-	if err != nil {
+	if err := v.Validate(); err != nil {
+		return 0, err
+	}
+	if err := buf.WriteByte(v.VFI); err != nil {
 		return 0, fmt.Errorf("writing vehicle fleet ID: %w", err)
 	}
 	return 1, nil
 }
 
 func (v *VehicleFleetIdentification) Validate() error {
-	if v.VFI > 15 {
+	if v.VFI > 16 {
 		return fmt.Errorf("VFI out of range: %d", v.VFI)
 	}
 	return nil
@@ -78,6 +75,8 @@ func (v *VehicleFleetIdentification) String() string {
 		fleetType = "Catering"
 	case 15:
 		fleetType = "Aircraft maintenance"
+	case 16:
+		fleetType = "Flyco (follow me)"
 	}
 	return fmt.Sprintf("VFI: %s (%d)", fleetType, v.VFI)
 }
