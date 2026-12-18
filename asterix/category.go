@@ -11,6 +11,7 @@ const (
 	Cat001 Category = 1   // Monoradar Track Messages
 	Cat002 Category = 2   // Monoradar Plot Messages
 	Cat011 Category = 11  // A-SMGCS Data Reports
+	Cat019 Category = 19  // Multilateration System Status Messages
 	Cat020 Category = 20  // Multilateration Target Reports
 	Cat021 Category = 21  // ADS-B Reports
 	Cat023 Category = 23  // CNS/ATM Ground Station and Service Status Reports
@@ -31,7 +32,7 @@ func (c Category) String() string {
 // IsValid returns true if this is a recognized ASTERIX category
 func (c Category) IsValid() bool {
 	switch c {
-	case Cat001, Cat002, Cat011, Cat020, Cat021, Cat023, Cat034, Cat048, Cat062, Cat063, Cat065, Cat247, Cat252:
+	case Cat001, Cat002, Cat011, Cat019, Cat020, Cat021, Cat023, Cat034, Cat048, Cat062, Cat063, Cat065, Cat247, Cat252:
 		return true
 	default:
 		// Additional check for other valid categories
@@ -44,7 +45,7 @@ func (c Category) IsValid() bool {
 // Newer categories must not use blocking
 func (c Category) IsBlockable() bool {
 	switch c {
-	case Cat001, Cat002, Cat011, Cat021, Cat023, Cat034, Cat048, Cat062, Cat063, Cat065, Cat247:
+	case Cat001, Cat002, Cat011, Cat019, Cat021, Cat023, Cat034, Cat048, Cat062, Cat063, Cat065, Cat247:
 		return true
 	default:
 		return false
@@ -94,6 +95,14 @@ func GetCategoryInfo(cat Category) CategoryInfo {
 			Number:      Cat011,
 			Name:        "CAT011",
 			Description: "A-SMGCS Data Reports",
+			Version:     "1.3",
+			Blockable:   true,
+		}
+	case Cat019:
+		return CategoryInfo{
+			Number:      Cat019,
+			Name:        "CAT019",
+			Description: "Multilateration System Status Messages",
 			Version:     "1.3",
 			Blockable:   true,
 		}

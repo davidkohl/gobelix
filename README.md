@@ -29,6 +29,7 @@ go get -u github.com/davidkohl/gobelix
 |----------|-------------|----------|
 | CAT001 | Monoradar Target Reports (Plot/Track) | 1.2 |
 | CAT002 | Monoradar Service Messages | 1.0 |
+| CAT019 | Multilateration System Status Messages | 1.3 |
 | CAT020 | Multilateration Target Reports | 1.5 |
 | CAT021 | ADS-B Target Reports | 2.6 |
 | CAT023 | CNS/ATM Ground Station Service Messages | 1.3 |

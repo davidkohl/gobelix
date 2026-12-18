@@ -104,6 +104,13 @@ that old code fails to compile instead of reading other values.
   `Parts[0]`, zero counts as unset), or `Validate` and `Encode` fail.
 - A set FSPEC bit for the spare FRN 12 is a decode error.
 
+### CAT019 (ed 1.3)
+
+- New category package `cat/cat019` (`asterix.Cat019`): I019/010, /000,
+  /140, /550, /551, /552 (repetitive), /553 (FX chain), /600 (LSB
+  180/2^30 deg), /610 (LSB 0.25 m), /620 (LSB 1 m), RE and SP, with
+  encoder and decoder.
+
 ### CAT023 (ed 1.3)
 
 - **breaking:** UAP FRNs per ed 1.3 Table 3: I023/110 FRN 8, I023/120
