@@ -139,3 +139,33 @@ func TestTargetReportDescriptorLenientDecode(t *testing.T) {
 		t.Fatalf("got %+v", d)
 	}
 }
+
+func TestTargetReportDescriptorTruncated(t *testing.T) {
+	for _, raw := range [][]byte{
+		{0x01, 0x01, 0x01},
+		{0x01, 0x01, 0x01, 0x81},
+		{0x01, 0x01, 0x01, 0x01, 0x01},
+	} {
+		var d v26.TargetReportDescriptor
+		if _, err := d.Decode(bytes.NewBuffer(raw)); err == nil {
+			t.Errorf("% X: want error for a truncated item", raw)
+		}
+	}
+}
+
+func TestTargetReportDescriptorDecodeResets(t *testing.T) {
+	var d v26.TargetReportDescriptor
+	if _, err := d.Decode(bytes.NewBuffer([]byte{0x01, 0x01, 0x01, 0x01, 0x82})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Decode(bytes.NewBuffer([]byte{0x00})); err != nil {
+		t.Fatal(err)
+	}
+	if d.MBCEP || d.MBC != 0 {
+		t.Fatalf("stale MBC after a 1-octet decode: %+v", d)
+	}
+	var out bytes.Buffer
+	if n, err := d.Encode(&out); err != nil || n != 1 {
+		t.Fatalf("re-encode: n=%d err=%v", n, err)
+	}
+}

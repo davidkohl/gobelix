@@ -183,6 +183,7 @@ func (t *TargetReportDescriptor) Encode(buf *bytes.Buffer) (int, error) {
 }
 
 func (t *TargetReportDescriptor) Decode(buf *bytes.Buffer) (int, error) {
+	*t = TargetReportDescriptor{}
 	bytesRead := 0
 
 	// First byte
